@@ -38,6 +38,9 @@ export const UI_STRINGS = {
   RESET_TRANSPOSE_BUTTON_TITLE: "Resetear Tonalidad",
   RETURN_TO_SETLIST_BUTTON: "Volver al repertorio",
   INSERT_CHORD_BUTTON: "Insertar Acorde",
+  SUGGEST_CHORDS_BUTTON: "Sugerir Acordes",
+  SUGGESTING_CHORDS_BUTTON: "Sugiriendo...",
+  SUGGEST_CHORDS_TOOLTIP: "Selecciona una estrofa o coro y la IA añadirá acordes",
   EXPORT_PDF_BUTTON: "Exportar PDF",
   EXPORT_JSON_BUTTON: "Exportar JSON",
   EXPORTING_PDF_BUTTON: "Generando...",
@@ -46,6 +49,8 @@ export const UI_STRINGS = {
   PERFORMANCE_MODE_BUTTON: "Interpretación",
   TOGGLE_CHORDS_VIEW_TITLE: "Alternar visibilidad de acordes",
   UNSAVED_CHANGES_WARNING: "Tienes cambios sin guardar. ¿Estás seguro de que quieres salir?",
+  CHORD_PALETTE_TITLE: "Acordes en la Canción",
+  COMMON_CHORDS_TITLE: "Acordes Comunes",
 
   // Song Settings in Editor
   SONG_SETTINGS_TITLE: "Ajustes de Interpretación",
@@ -138,4 +143,6 @@ export const UI_STRINGS = {
   TOAST_IMPORT_ERROR: "Error: El archivo no es válido o está corrupto.",
   TOAST_IMPORT_FILE_READ_ERROR: "Error al leer el archivo.",
   TOAST_AUDIO_FILE_TOO_LARGE: "El archivo de audio es muy grande (límite 15MB).",
+  TOAST_GEMINI_ERROR: "Error al contactar al asistente de IA.",
+  TOAST_SELECT_TEXT_FIRST: "Por favor, selecciona primero un fragmento de la letra.",
 };

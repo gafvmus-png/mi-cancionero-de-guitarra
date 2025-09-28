@@ -1,7 +1,3 @@
-
-
-
-
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import { Song, ToastData, UserPrefs, Setlist } from '../types';
 import { transposeChordPro, extractUniqueChords } from '../services/chordproService';
@@ -10,7 +6,7 @@ import { ChordPickerModal } from './ChordPickerModal';
 import { PerformanceMode } from './PerformanceMode';
 import { PDFExportModal } from './PDFExportModal';
 import { saveTrack, deleteTrack } from '../services/audioDbService';
-import { SaveIcon, TransposeUpIcon, TransposeDownIcon, ChordIcon, PDFIcon, SpinnerIcon, EyeIcon, EyeOffIcon, MusicIcon, UploadCloudIcon, XCircleIcon, InfoIcon, RotateCcwIcon, ArrowLeftIcon, ExportIcon } from './icons';
+import { SaveIcon, TransposeUpIcon, TransposeDownIcon, ChordIcon, PDFIcon, SpinnerIcon, EyeIcon, EyeOffIcon, MusicIcon, UploadCloudIcon, XCircleIcon, InfoIcon, RotateCcwIcon, ArrowLeftIcon, ExportIcon, MagicWandIcon } from './icons';
 import { UI_STRINGS } from '../constants/es';
 import { useDebounce } from '../hooks/useDebounce';
 import { ChordDisplay } from './ChordDisplay';
@@ -39,11 +35,9 @@ const highlightSyntax = (text: string) => {
     .replace(/\{([^}]+)\}/g, '<span class="text-green-400">{$1}</span>')
     .replace(/\[([^\]]+)\]/g, '<span class="text-sky-400 font-bold">[$1]</span>')
     .replace(/^(#.*)/gm, '<span class="text-slate-500 italic">$1</span>')
-    .replace(/\*([^*:]+):\*/g, '<span class="text-yellow-400 font-bold">*_--$1--_*</span>') // Temporary markers
-    .replace(/_--/g, '')
-    .replace(/--_/g, '');
+    .replace(/\*([^*]+)\*/g, '<span class="text-yellow-400 font-bold">$1</span>');
 
-  return highlighted + '\n'; // Add newline to ensure last line is rendered
+  return highlighted;
 };
 
 
@@ -65,11 +59,13 @@ export const Editor: React.FC<EditorProps> = ({ song, onSave, showToast, prefs, 
   const [isExporting, setIsExporting] = useState(false);
   const [hideChords, setHideChords] = useState(false);
   const [lastCursorPosition, setLastCursorPosition] = useState<number | null>(null);
-  const [transposeSteps, setTransposeSteps] = useState(0); // For non-destructive transpose
+  const [transposeSteps, setTransposeSteps] = useState(0);
+  const [isSuggestingChords, setIsSuggestingChords] = useState(false);
   
   // Refs
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLDivElement>(null);
+  const lineNumbersRef = useRef<HTMLDivElement>(null);
   const audioFileRef = useRef<HTMLInputElement>(null);
   const pdfWorkerRef = useRef<Worker | null>(null);
 
@@ -88,17 +84,37 @@ export const Editor: React.FC<EditorProps> = ({ song, onSave, showToast, prefs, 
     () => transposeChordPro(content, transposeSteps, prefs.notation),
     [content, transposeSteps, prefs.notation]
   );
+  
+  const lineNumbers = useMemo(() => {
+    const count = content.split('\n').length || 1;
+    let lines = '';
+    for (let i = 1; i <= count; i++) {
+        lines += i + '\n';
+    }
+    return lines;
+  }, [content]);
 
-  const uniqueChords = useMemo(() => {
+  const { chordPaletteChords, isUsingDefaultChords } = useMemo(() => {
+      const chords = extractUniqueChords(content);
+      if (chords.length > 0) {
+          return { chordPaletteChords: chords, isUsingDefaultChords: false };
+      }
+      return { chordPaletteChords: ['C', 'G', 'Am', 'F', 'D', 'Em', 'A', 'E'], isUsingDefaultChords: true };
+  }, [content]);
+
+  const uniqueChordsForDiagrams = useMemo(() => {
       return extractUniqueChords(transposedContent);
   }, [transposedContent]);
 
   const highlightedContent = useMemo(() => highlightSyntax(debouncedContent), [debouncedContent]);
   
   const handleScroll = () => {
-    if(textareaRef.current && highlightRef.current) {
-        highlightRef.current.scrollTop = textareaRef.current.scrollTop;
-        highlightRef.current.scrollLeft = textareaRef.current.scrollLeft;
+    if(textareaRef.current && highlightRef.current && lineNumbersRef.current) {
+        const scrollTop = textareaRef.current.scrollTop;
+        const scrollLeft = textareaRef.current.scrollLeft;
+        highlightRef.current.scrollTop = scrollTop;
+        highlightRef.current.scrollLeft = scrollLeft;
+        lineNumbersRef.current.scrollTop = scrollTop;
     }
   };
 
@@ -163,33 +179,72 @@ export const Editor: React.FC<EditorProps> = ({ song, onSave, showToast, prefs, 
     }
     setChordPickerOpen(true);
   };
+  
+  const insertTextAtCursor = useCallback((textToInsert: string) => {
+    if (!textareaRef.current) return;
+    const { selectionStart, selectionEnd } = textareaRef.current;
+
+    const newContent =
+      content.substring(0, selectionStart) +
+      textToInsert +
+      content.substring(selectionEnd);
+    
+    setContent(newContent);
+    
+    const newCursorPos = selectionStart + textToInsert.length;
+    setTimeout(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(newCursorPos, newCursorPos);
+    }, 0);
+  }, [content]);
 
   const handleInsertChord = useCallback((chord: string) => {
-    const chordText = `[${chord}]`;
-    
-    if (lastCursorPosition !== null && textareaRef.current) {
-      const currentContent = content;
-      const start = currentContent.substring(0, lastCursorPosition);
-      const end = currentContent.substring(lastCursorPosition);
-      const newContent = `${start}${chordText}${end}`;
-      setContent(newContent);
-      
-      const newCursorPos = lastCursorPosition + chordText.length;
-      
-      setTimeout(() => {
-        if (textareaRef.current) {
-          textareaRef.current.focus();
-          textareaRef.current.setSelectionRange(newCursorPos, newCursorPos);
-        }
-      }, 0);
-
-    } else {
-      setContent(prev => prev + chordText);
-    }
-    
+    insertTextAtCursor(`[${chord}]`);
     setChordPickerOpen(false);
-    setLastCursorPosition(null);
-  }, [content, lastCursorPosition]);
+  }, [insertTextAtCursor]);
+  
+  const handleChordPaletteClick = (chord: string) => {
+    insertTextAtCursor(`[${chord}]`);
+  };
+
+  const handleSuggestChords = async () => {
+      if (!textareaRef.current) return;
+      const { selectionStart, selectionEnd } = textareaRef.current;
+      
+      if (selectionStart === selectionEnd) {
+          showToast({ message: UI_STRINGS.TOAST_SELECT_TEXT_FIRST, type: 'info' });
+          return;
+      }
+
+      const selectedText = content.substring(selectionStart, selectionEnd);
+      setIsSuggestingChords(true);
+
+      try {
+          const { GoogleGenAI } = await import('@google/genai');
+          const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+          const prompt = `Eres un experto músico guitarrista. Analiza la siguiente letra de canción y añade acordes de guitarra en formato ChordPro (ej: [G]palabra). Retorna únicamente la letra con los acordes insertados. No añadas explicaciones, títulos o comentarios adicionales. La letra es:\n\n${selectedText}`;
+          
+          const response = await ai.models.generateContent({
+              model: 'gemini-2.5-flash',
+              contents: prompt,
+          });
+          
+          const suggestedText = response.text;
+
+          const newContent = 
+              content.substring(0, selectionStart) + 
+              suggestedText + 
+              content.substring(selectionEnd);
+          
+          setContent(newContent);
+
+      } catch (error) {
+          console.error("Gemini API error:", error);
+          showToast({ message: UI_STRINGS.TOAST_GEMINI_ERROR, type: 'error' });
+      } finally {
+          setIsSuggestingChords(false);
+      }
+  };
   
   // --- Audio File Handling with IndexedDB ---
   const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -735,6 +790,9 @@ export const Editor: React.FC<EditorProps> = ({ song, onSave, showToast, prefs, 
         <button onClick={handleOpenChordPicker} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-white bg-slate-700 hover:bg-slate-600 rounded-lg transition-colors">
             <ChordIcon /> {UI_STRINGS.INSERT_CHORD_BUTTON}
         </button>
+        <button onClick={handleSuggestChords} disabled={isSuggestingChords} title={UI_STRINGS.SUGGEST_CHORDS_TOOLTIP} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-white bg-purple-600 hover:bg-purple-500 rounded-lg transition-colors disabled:bg-purple-800 disabled:cursor-wait">
+            {isSuggestingChords ? <SpinnerIcon /> : <MagicWandIcon />} {isSuggestingChords ? UI_STRINGS.SUGGESTING_CHORDS_BUTTON : UI_STRINGS.SUGGEST_CHORDS_BUTTON}
+        </button>
         <button onClick={() => setPDFModalOpen(true)} disabled={isExporting} className="flex items-center gap-2 px-3 py-2 text-sm font-semibold text-white bg-red-600 hover:bg-red-500 rounded-lg transition-colors disabled:bg-red-800 disabled:cursor-wait">
             {isExporting ? <SpinnerIcon /> : <PDFIcon />} {isExporting ? UI_STRINGS.EXPORTING_PDF_BUTTON : UI_STRINGS.EXPORT_PDF_BUTTON}
         </button>
@@ -764,26 +822,50 @@ export const Editor: React.FC<EditorProps> = ({ song, onSave, showToast, prefs, 
       </div>
 
       <div className="flex-1 grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 overflow-hidden">
-        <div className="relative w-full h-full">
-            <div ref={highlightRef} className="absolute inset-0 p-4 font-mono text-sm whitespace-pre-wrap pointer-events-none overflow-auto" dangerouslySetInnerHTML={{ __html: highlightedContent }}/>
-            <textarea
-              ref={textareaRef}
-              value={content}
-              onChange={e => setContent(e.target.value)}
-              onScroll={handleScroll}
-              onFocus={e => e.target.value === UI_STRINGS.NEW_SONG_CONTENT && setContent('')}
-              onBlur={e => e.target.value.trim() === '' && setContent(UI_STRINGS.NEW_SONG_CONTENT)}
-              placeholder={UI_STRINGS.EDITOR_PLACEHOLDER}
-              className="absolute inset-0 w-full h-full p-4 font-mono text-sm bg-transparent border border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500 resize-none caret-white text-transparent"
-              spellCheck="false" autoComplete="off" autoCorrect="off" autoCapitalize="off"
-            />
+        <div className="flex flex-col gap-2 h-full overflow-hidden">
+            <div className="px-4 py-2 bg-slate-800/50 rounded-lg border border-slate-700">
+                <h4 className="text-xs font-semibold uppercase text-slate-400 mb-2">
+                    {isUsingDefaultChords ? UI_STRINGS.COMMON_CHORDS_TITLE : UI_STRINGS.CHORD_PALETTE_TITLE}
+                </h4>
+                <div className="flex flex-wrap gap-2">
+                    {chordPaletteChords.map(chord => (
+                        <button key={chord} onClick={() => handleChordPaletteClick(chord)} className="px-3 py-1 text-sm font-mono font-semibold bg-slate-700 text-slate-100 rounded-md hover:bg-slate-600 transition-colors">
+                            {chord}
+                        </button>
+                    ))}
+                </div>
+            </div>
+            <div className="flex w-full flex-1 border border-slate-700 rounded-lg overflow-hidden bg-slate-900/50">
+                <div ref={lineNumbersRef} className="p-4 font-mono text-sm text-right text-slate-500 bg-slate-800/60 select-none overflow-y-hidden leading-6">
+                    <pre className="min-h-full">{lineNumbers}</pre>
+                </div>
+                <div className="relative flex-1">
+                    <div
+                      ref={highlightRef}
+                      className="absolute inset-0 p-4 font-mono text-sm whitespace-pre-wrap pointer-events-none overflow-auto leading-6"
+                      dangerouslySetInnerHTML={{ __html: highlightedContent }}
+                    />
+                    <textarea
+                      ref={textareaRef}
+                      value={content}
+                      onChange={e => setContent(e.target.value)}
+                      onScroll={handleScroll}
+                      onFocus={e => e.target.value === UI_STRINGS.NEW_SONG_CONTENT && setContent('')}
+                      onBlur={e => e.target.value.trim() === '' && setContent(UI_STRINGS.NEW_SONG_CONTENT)}
+                      placeholder={UI_STRINGS.EDITOR_PLACEHOLDER}
+                      className="absolute inset-0 w-full h-full p-4 font-mono text-sm bg-transparent focus:outline-none resize-none caret-white text-transparent leading-6"
+                      spellCheck="false" autoComplete="off" autoCorrect="off" autoCapitalize="off"
+                    />
+                </div>
+            </div>
         </div>
+
         <div className="h-full overflow-y-auto bg-slate-800/50 border border-slate-700 rounded-lg p-4 space-y-6">
           <div>
             <h3 className="text-lg font-semibold mb-4 text-sky-400 border-b border-slate-700 pb-2 sticky top-0 bg-slate-800/50 py-2 -mt-4 pt-4 z-10">{UI_STRINGS.PREVIEW_TITLE}</h3>
             <Preview content={transposedContent} hideChords={hideChords} />
           </div>
-          <div className="border-t border-slate-700 pt-4"><ChordDisplay chords={uniqueChords} /></div>
+          <div className="border-t border-slate-700 pt-4"><ChordDisplay chords={uniqueChordsForDiagrams} /></div>
           <div className="border-t border-slate-700 pt-4 space-y-4">
             <h3 className="text-lg font-semibold text-sky-400 border-b border-slate-700 pb-2">{UI_STRINGS.SONG_SETTINGS_TITLE}</h3>
             <div className="grid grid-cols-2 gap-4">

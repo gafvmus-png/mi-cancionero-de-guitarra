@@ -54,7 +54,7 @@ Puedes añadir comentarios o títulos de sección de dos maneras:
 
 # Intro
 {c: Coro}
-*Esto es un coro en negrita:*
+*Esto es un coro en negrita*:
 [C]Ojos de cielo, [G]ojos de cielo...
 
 ---
@@ -62,6 +62,7 @@ Puedes añadir comentarios o títulos de sección de dos maneras:
 # Funciones de la App
 
 *   **Guardar:** Usa el botón (Ctrl+S) para guardar tus cambios.
+*   **Asistente IA:** Selecciona un trozo de letra sin acordes y usa el botón de la varita mágica (🪄) para que la IA sugiera los acordes por ti.
 *   **Insertar Acorde:** Usa el constructor para crear y añadir cualquier acorde.
 *   **Transportar:** Sube o baja el tono de toda la canción con los botones de transposición.
 *   **Exportar a PDF:** Genera un PDF profesional de tu canción, ¡incluso con diagramas de acordes!

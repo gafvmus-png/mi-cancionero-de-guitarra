@@ -150,3 +150,7 @@ export const RotateCcwIcon = () => (
 export const ArrowLeftIcon = () => (
     <svg {...iconProps}><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
 );
+
+export const MagicWandIcon = () => (
+    <svg {...iconProps} strokeWidth="1.5"><path d="m5 3 2.5 2.5M12.5 6.5 10 9M8 5l-2.5-2.5M19 12l-2.5-2.5M14 17l.5.5-2.5 2.5-5-5L9.5 7.5l.5.5L14 17Z"/></svg>
+);
